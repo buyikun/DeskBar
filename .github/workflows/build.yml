@@ -1,0 +1,47 @@
+name: Windows build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run repository build and publish scripts
+        shell: pwsh
+        run: |
+          $repo = 'D:\ai\deskbar'
+          New-Item -ItemType Directory -Path $repo -Force | Out-Null
+          Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -Force |
+            Where-Object { $_.Name -ne '.git' } |
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $repo -Recurse -Force }
+
+          $sdkRoot = Split-Path (Get-Command dotnet).Source
+          New-Item -ItemType Directory -Path "$repo\.dotnet" -Force | Out-Null
+          Copy-Item -Path "$sdkRoot\*" -Destination "$repo\.dotnet" -Recurse -Force
+
+          Set-Location $repo
+          Remove-Item .\build_diag.log -Force -ErrorAction SilentlyContinue
+          .\build.ps1
+          if (-not (Test-Path .\build_diag.log)) { throw 'build_diag.log was not produced.' }
+          $log = Get-Content .\build_diag.log -Raw
+          if (($log -notmatch '已成功生成。|Build succeeded\.') -or ($log -notmatch '0 个错误|0\s+Error\(s\)')) {
+            throw 'build.ps1 did not report a successful build.'
+          }
+
+          .\publish.ps1
+          if (-not (Test-Path .\out_publish\DeskBar.exe)) {
+            throw 'publish.ps1 did not produce out_publish\DeskBar.exe.'
+          }

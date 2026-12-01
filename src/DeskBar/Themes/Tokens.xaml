@@ -34,6 +34,9 @@
     <CornerRadius x:Key="RadiusControl">6</CornerRadius>
     <CornerRadius x:Key="RadiusMicro">4</CornerRadius>
 
+    <CornerRadius x:Key="RadiusSettingsCard">8</CornerRadius>
+    <FontFamily x:Key="FontFamilySettings">Segoe UI Variable Text</FontFamily>
+
     <!-- 胶囊半径：不是一个审美取值，而是几何约束 —— 必须严格等于控件高度的一半，
          否则两端会出现「平顶」或「收缩」。开关轨道高 22 → 11，标签按钮高 24 → 12。
          因为它随高度变化，所以单独一格，不能和上面的阶梯混用。 -->
