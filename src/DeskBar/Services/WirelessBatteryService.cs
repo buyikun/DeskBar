@@ -85,6 +85,8 @@ internal sealed class WirelessBatteryDevice
     internal bool ConnectionKnown { get; }
     internal string DisplayMode { get; }
     internal string Type { get; }
+    /// <summary>断开或数据过期时压暗，让常显设备仍能明显区分当前连接状态。</summary>
+    internal bool IsDimmed => IsStale || !IsConnected;
     /// <summary>按自身显示模式判断现在该不该出现在任务栏上。</summary>
     internal bool IsVisibleOnTaskbar => DisplayMode switch
     {

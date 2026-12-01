@@ -341,7 +341,7 @@ internal sealed class WirelessBatteryDetailWindow : Window
             management.Children.Add(visibilityButton);
             management.Children.Add(removeButton);
             cardContent.Children.Add(management);
-            _deviceList.Children.Add(new Border { Background = TonePalette.PanelCardBrush(tone), BorderBrush = TonePalette.PanelCardBorderBrush(tone), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8), Opacity = device.IsStale ? 0.7 : 1, Child = cardContent });
+            _deviceList.Children.Add(new Border { Background = TonePalette.PanelCardBrush(tone), BorderBrush = TonePalette.PanelCardBorderBrush(tone), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8), Opacity = device.IsDimmed ? 0.7 : 1, Child = cardContent });
         }
         _status.Text = _showHidden ? $"设为不显示 {displayedDevices.Length} 台设备" : _service?.StatusText ?? "电量采集服务不可用";
         if (displayedDevices.Length == 0)

@@ -299,7 +299,7 @@ internal sealed class WirelessBatteryCapsuleWindow : Window
             Grid.SetColumn(percent, 1);
             header.Children.Add(percent);
         }
-        var item = new StackPanel { Width = known ? ItemWidthWithPercent : ItemWidthIconOnly, VerticalAlignment = VerticalAlignment.Center, Opacity = device.IsStale ? 0.65 : 1, ToolTip = $"{name}\n{(known ? $"{device.Percent}%" : "电量未知")}{(device.IsStale ? " · 上次读取" : "")}" };
+        var item = new StackPanel { Width = known ? ItemWidthWithPercent : ItemWidthIconOnly, VerticalAlignment = VerticalAlignment.Center, Opacity = device.IsDimmed ? 0.65 : 1, ToolTip = $"{name}\n{(known ? $"{device.Percent}%" : "电量未知")}{(device.IsStale ? " · 上次读取" : "")}" };
         item.Children.Add(header);
         return item;
     }
