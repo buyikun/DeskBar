@@ -48,14 +48,13 @@
 
         <Style x:Key="RowTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Margin" Value="22,0,0,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
         <Style x:Key="RowDesc" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-            <Setter Property="Margin" Value="22,3,0,0" />
+            <Setter Property="Margin" Value="0,3,0,0" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
@@ -72,7 +71,7 @@
         </Style>
 
         <Style x:Key="BadHint" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="#E05252" />
         </Style>
 
         <!--  分段选择（浅色 / 深色）  -->
