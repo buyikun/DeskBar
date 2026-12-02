@@ -46,3 +46,9 @@ jobs:
           if (-not (Test-Path .\out_publish\DeskBar.exe)) {
             throw 'publish.ps1 did not produce out_publish\DeskBar.exe.'
           }
+
+      - name: Upload DeskBar build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeskBar
+          path: D:\ai\deskbar\out_publish
