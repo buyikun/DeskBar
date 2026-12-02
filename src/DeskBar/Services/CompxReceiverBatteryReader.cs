@@ -6,11 +6,18 @@ using Microsoft.Win32.SafeHandles;
 
 namespace DeskBar.Services;
 
-/// <summary>Reads battery status from the known AULA BY receiver only.</summary>
-internal static class AulaReceiverBatteryReader
+/// <summary>Reads the known AULA BY and MCHOSE CompX receiver protocols.</summary>
+internal static class CompxReceiverBatteryReader
 {
-    private const ushort VendorId = 0x3554;
-    private const ushort ProductId = 0xFA09;
+    private const ushort AulaVendorId = 0x3554;
+    private const ushort AulaProductId = 0xFA09;
+    private const ushort MchoseVendorId = 0x41E4;
+    private const ushort AulaF87VendorId = 0x0C45;
+    private const ushort AulaF87ProductId = 0xFEFC;
+    private const ushort AulaF87UsagePage = 0xFF80;
+    private const ushort AulaF87Usage = 0x0001;
+    private const int AulaF87ReportLength = 33;
+    private const int AulaF87DeadlineMs = 1500;
     private const ushort UsagePageFf02 = 0xFF02;
     private const ushort UsagePageFf04 = 0xFF04;
     private const ushort ReceiverUsage = 0x0002;
@@ -18,6 +25,10 @@ internal static class AulaReceiverBatteryReader
     private const int ModelDeadlineMs = 1300;
     private const int BatteryDeadlineMs = 4000;
     private const int ResendIntervalMs = 1300;
+    private const int MchoseAttempts = 3;
+    private const int MchoseAttemptTimeoutMs = 150;
+    private const int MchoseReadSliceMs = 100;
+    private const int MchoseTotalDeadlineMs = 1500;
 
     private const uint DigcfPresent = 0x00000002;
     private const uint DigcfDeviceInterface = 0x00000010;
@@ -57,11 +68,27 @@ internal static class AulaReceiverBatteryReader
         (new byte[] { 0x0A, 0x00, 0x00, 0x00, 0x00, 0x34 }, "MCHOSE G87 V2")
     };
 
-    internal static IReadOnlyList<WirelessBatteryDevice> Read(CancellationToken token)
+    private static readonly IReadOnlyDictionary<ushort, string> MchoseProducts = new Dictionary<ushort, string>
     {
+        [0x2001] = "MCHOSE K87",
+        [0x2004] = "MCHOSE G98 Pro"
+    };
+
+    internal static IReadOnlyList<WirelessBatteryDevice> Read(CancellationToken token) => Read(token, out _);
+
+    /// <summary>Returns whether SetupAPI and every matching collection were read without errors.</summary>
+    internal static IReadOnlyList<WirelessBatteryDevice> Read(CancellationToken token, out bool scanComplete)
+    {
+        scanComplete = true;
         var found = new List<WirelessBatteryDevice>();
+        var foundIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool foundAula = false;
         IntPtr set = SetupDiGetClassDevsW(ref HidClassGuid, null, IntPtr.Zero, DigcfPresent | DigcfDeviceInterface);
-        if (set == new IntPtr(-1)) return found;
+        if (set == new IntPtr(-1))
+        {
+            scanComplete = false;
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "SetupDiGetClassDevsW(HID) failed");
+        }
 
         try
         {
@@ -71,8 +98,10 @@ internal static class AulaReceiverBatteryReader
                 var iface = new SpDeviceInterfaceData { CbSize = (uint)Marshal.SizeOf<SpDeviceInterfaceData>() };
                 if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref HidClassGuid, index, ref iface))
                 {
-                    if (Marshal.GetLastWin32Error() == ErrorNoMoreItems) break;
-                    continue;
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == ErrorNoMoreItems) break;
+                    scanComplete = false;
+                    throw new System.ComponentModel.Win32Exception(error, "SetupDiEnumDeviceInterfaces(HID) failed");
                 }
 
                 SafeFileHandle? handle = null;
@@ -84,34 +113,77 @@ internal static class AulaReceiverBatteryReader
                     if (handle.IsInvalid) continue;
 
                     var attributes = new HidAttributes { Size = (uint)Marshal.SizeOf<HidAttributes>() };
-                    if (!HidD_GetAttributes(handle, ref attributes) || attributes.VendorId != VendorId || attributes.ProductId != ProductId)
-                        continue;
+                    if (!HidD_GetAttributes(handle, ref attributes)) continue;
+                    bool isAula = attributes.VendorId == AulaVendorId && attributes.ProductId == AulaProductId;
+                    bool isMchose = attributes.VendorId == MchoseVendorId && MchoseProducts.ContainsKey(attributes.ProductId);
+                    bool isAulaF87 = attributes.VendorId == AulaF87VendorId && attributes.ProductId == AulaF87ProductId;
+                    if (!isAula && !isMchose && !isAulaF87) continue;
                     if (!HidD_GetPreparsedData(handle, out var preparsed)) continue;
                     HidCaps caps;
                     int capsStatus;
                     try { capsStatus = HidP_GetCaps(preparsed, out caps); }
                     finally { HidD_FreePreparsedData(preparsed); }
-                    if (capsStatus != HidpStatusSuccess ||
-                        (caps.UsagePage != UsagePageFf02 && caps.UsagePage != UsagePageFf04) ||
-                        caps.Usage != ReceiverUsage || caps.InputReportByteLength < ReportLength ||
-                        caps.OutputReportByteLength < ReportLength)
+                    if (capsStatus != HidpStatusSuccess) continue;
+                    if (isMchose)
+                    {
+                        if (!IsMchoseCollection(attributes.VendorId, attributes.ProductId, caps.UsagePage, caps.Usage,
+                                caps.InputReportByteLength, caps.OutputReportByteLength))
+                            continue;
+                    }
+                    else if (isAulaF87)
+                    {
+                        if (!IsAulaF87Collection(attributes.VendorId, attributes.ProductId, caps.UsagePage, caps.Usage,
+                                caps.InputReportByteLength, caps.OutputReportByteLength))
+                            continue;
+                    }
+                    else if (caps.Usage != ReceiverUsage ||
+                             (caps.UsagePage != UsagePageFf02 && caps.UsagePage != UsagePageFf04) ||
+                             caps.InputReportByteLength < ReportLength || caps.OutputReportByteLength < ReportLength)
+                    {
                         continue;
+                    }
 
                     token.ThrowIfCancellationRequested();
                     var containerId = TryGetContainerId(set, ref deviceInfo);
-                    string stableId = containerId is Guid id && id != Guid.Empty
-                        ? $"aula:{id:B}"
-                        : $"aula:{path}";
-                    string? model = TryReadModel(handle, caps, token);
-                    if (!TryReadBattery(handle, caps, token, out int percent, out bool charging)) continue;
+                    bool hasContainerId = containerId is Guid id && id != Guid.Empty;
+                    if (isAula && foundAula) continue;
+                    string prefix = isMchose ? "mchose" : isAulaF87 ? "aula-f87" : "aula";
+                    string stableId = hasContainerId ? $"{prefix}:{containerId!.Value:B}" : $"{prefix}:{path}";
+                    if (foundIds.Contains(stableId)) continue;
+
+                    int percent;
+                    bool charging;
+                    string? model;
+                    if (isMchose)
+                    {
+                        if (!TryReadMchoseBattery(handle, caps, token, out percent, out charging)) continue;
+                        model = MchoseProducts[attributes.ProductId];
+                    }
+                    else if (isAulaF87)
+                    {
+                        if (!TryReadAulaF87Battery(handle, caps, token, out percent)) continue;
+                        charging = false;
+                        model = "AULA F87 Pro V2C";
+                    }
+                    else
+                    {
+                        model = TryReadModel(handle, caps, token);
+                        if (!TryReadBattery(handle, caps, token, out percent, out charging)) continue;
+                    }
 
                     string name = model ?? "3554 接收器键盘";
                     found.Add(new WirelessBatteryDevice(stableId, name, percent,
                         charging ? "2.4 GHz 接收器 · 充电" : "2.4 GHz 接收器", false, "keyboard"));
-                    break;
+                    foundIds.Add(stableId);
+                    if (isAula) foundAula = true;
                 }
                 catch (OperationCanceledException) { throw; }
-                catch { /* Ignore only this exact receiver collection when it disappears or rejects a read. */ }
+                catch
+                {
+                    // This is an exact supported receiver collection. A failed read makes this
+                    // source snapshot incomplete; don't turn the missed sample into a disconnect.
+                    scanComplete = false;
+                }
                 finally { handle?.Dispose(); }
             }
         }
@@ -148,6 +220,116 @@ internal static class AulaReceiverBatteryReader
         percent = level;
         charging = (report[6] >> 4) == 1;
         return true;
+    }
+
+    internal static bool IsAulaF87Collection(ushort vendorId, ushort productId, ushort usagePage, ushort usage,
+        ushort inputReportLength, ushort outputReportLength) =>
+        vendorId == AulaF87VendorId && productId == AulaF87ProductId &&
+        usagePage == AulaF87UsagePage && usage == AulaF87Usage &&
+        inputReportLength == AulaF87ReportLength && outputReportLength == AulaF87ReportLength;
+
+    internal static byte[] BuildAulaF87Request()
+    {
+        var request = new byte[AulaF87ReportLength];
+        request[1] = 0xAA;
+        request[2] = 0x10;
+        return request;
+    }
+
+    internal static bool TryParseAulaF87Reply(byte[]? report, int bytesRead, out int percent)
+    {
+        percent = -1;
+        if (report is null || bytesRead != AulaF87ReportLength || bytesRead > report.Length) return false;
+        int levelIndex;
+        if (report[0] == 0x55 && report[1] == 0x10) levelIndex = 25;
+        else if (report[0] == 0 && report[1] == 0x55 && report[2] == 0x10) levelIndex = 26;
+        else return false;
+        byte level = report[levelIndex];
+        if (level is < 1 or > 100) return false;
+        percent = level;
+        return true;
+    }
+
+    private static bool TryReadAulaF87Battery(SafeFileHandle handle, HidCaps caps, CancellationToken token, out int percent)
+    {
+        percent = -1;
+        var request = BuildAulaF87Request();
+        long deadline = Environment.TickCount64 + AulaF87DeadlineMs;
+        while (!token.IsCancellationRequested && Environment.TickCount64 < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!WriteReport(handle, request, token)) return false;
+            long readDeadline = Math.Min(deadline, Environment.TickCount64 + 350);
+            while (!token.IsCancellationRequested && Environment.TickCount64 < readDeadline)
+            {
+                int remaining = (int)Math.Min(100, readDeadline - Environment.TickCount64);
+                if (!ReadReport(handle, caps.InputReportByteLength, remaining, token, out var response, out int bytesRead)) continue;
+                if (TryParseAulaF87Reply(response, bytesRead, out percent)) return true;
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return false;
+    }
+
+    internal static bool IsMchoseCollection(ushort vendorId, ushort productId, ushort usagePage, ushort usage,
+        ushort inputReportLength, ushort outputReportLength) =>
+        vendorId == MchoseVendorId && MchoseProducts.ContainsKey(productId) &&
+        usagePage == UsagePageFf02 && usage == ReceiverUsage &&
+        inputReportLength == ReportLength && outputReportLength == ReportLength;
+
+    internal static byte[] BuildMchoseBatteryRequest()
+    {
+        var request = new byte[ReportLength];
+        request[0] = 0x13;
+        request[1] = 0x4A;
+        request[2] = 0x01;
+        request[19] = Sum(request, 19);
+        return request;
+    }
+
+    internal static bool TryParseMchoseBatteryResponse(byte[]? report, out int percent, out bool charging)
+    {
+        percent = -1;
+        charging = false;
+        if (report is null || report.Length != ReportLength ||
+            report[0] != 0x13 || report[1] != 0x4A || report[2] != 0x01 ||
+            report[3] != 0x00 || report[4] != 0x02 || report[5] > 100 ||
+            report[19] != Sum(report, 19))
+            return false;
+
+        percent = report[5];
+        charging = (report[6] >> 4) == 1;
+        return true;
+    }
+
+    private static bool TryReadMchoseBattery(SafeFileHandle handle, HidCaps caps, CancellationToken token,
+        out int percent, out bool charging)
+    {
+        percent = -1;
+        charging = false;
+        var request = BuildMchoseBatteryRequest();
+        HidD_FlushQueue(handle);
+        long totalDeadline = Environment.TickCount64 + MchoseTotalDeadlineMs;
+
+        for (int attempt = 0; attempt < MchoseAttempts && Environment.TickCount64 < totalDeadline; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!WriteReport(handle, request, token)) return false;
+            long readDeadline = Math.Min(totalDeadline, Environment.TickCount64 + MchoseAttemptTimeoutMs);
+            while (!token.IsCancellationRequested)
+            {
+                long remaining = readDeadline - Environment.TickCount64;
+                if (remaining <= 0) break;
+                int timeout = (int)Math.Min(MchoseReadSliceMs, remaining);
+                if (!ReadReport(handle, caps.InputReportByteLength, timeout, token, out var response, out int bytesRead))
+                    continue;
+                if (bytesRead != ReportLength) continue;
+                if (TryParseMchoseBatteryResponse(response, out percent, out charging)) return true;
+            }
+        }
+
+        token.ThrowIfCancellationRequested();
+        return false;
     }
 
     private static bool TryExchange(SafeFileHandle handle, HidCaps caps, byte command, int deadlineMs,

@@ -28,8 +28,14 @@ internal static class GenericHidBatteryReader
         new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
 
     internal static IReadOnlyList<WirelessBatteryDevice> Read(
-        CancellationToken token, IReadOnlySet<string> bluetoothContainerIds)
+        CancellationToken token, IReadOnlySet<string> bluetoothContainerIds) =>
+        Read(token, bluetoothContainerIds, out _);
+
+    /// <summary>Also returns the already enumerated collection metadata for separate known-vendor readers.</summary>
+    internal static IReadOnlyList<WirelessBatteryDevice> Read(CancellationToken token,
+        IReadOnlySet<string> bluetoothContainerIds, out IReadOnlyList<HidBatteryChannel> hidChannels)
     {
+        hidChannels = Array.Empty<HidBatteryChannel>();
         if (bluetoothContainerIds is null) throw new ArgumentNullException(nameof(bluetoothContainerIds));
 
         var result = new List<WirelessBatteryDevice>();
@@ -43,6 +49,17 @@ internal static class GenericHidBatteryReader
         try
         {
             var collections = EnumerateCollections(set, token);
+            var channelList = new HidBatteryChannel[collections.Count];
+            for (int i = 0; i < collections.Count; i++)
+            {
+                var collection = collections[i];
+                Guid.TryParse(collection.ContainerId, out Guid containerId);
+                var caps = collection.Caps;
+                channelList[i] = new HidBatteryChannel(collection.Path, containerId, collection.Vid, collection.Pid,
+                    caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength);
+            }
+            hidChannels = Array.AsReadOnly(channelList);
+
             var digitizerIds = new HashSet<DeviceKey>();
             foreach (var collection in collections)
                 if (collection.UsagePage == UsagePageDigitizers)

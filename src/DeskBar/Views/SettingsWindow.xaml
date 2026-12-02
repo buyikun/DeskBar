@@ -1,8 +1,8 @@
 <Window x:Class="DeskBar.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="DeskBar 设置" Height="700" Width="920"
-        MinHeight="580" MinWidth="820"
+        Title="DeskBar 设置" Height="760" Width="1040"
+        MinHeight="620" MinWidth="860"
         Icon="pack://application:,,,/DeskBar;component/app.ico"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackground}"
@@ -18,15 +18,18 @@
         <!--  卡片  -->
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusShell}" />
-            <Setter Property="Padding" Value="16,13" />
-            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Margin" Value="0,0,0,14" />
         </Style>
 
         <Style x:Key="GroupTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Margin" Value="3,4,0,8" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="3,8,0,9" />
         </Style>
 
         <!--  「自动主题」页的两个顶层分区标题：比 GroupTitle 高一级，用来一眼区分「改自己」和「改系统」  -->
@@ -49,7 +52,7 @@
         </Style>
 
         <Style x:Key="RowDesc" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
             <Setter Property="Margin" Value="0,3,0,0" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -57,7 +60,7 @@
 
         <!--  提示 / 警告文案  -->
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,6,0,0" />
@@ -105,11 +108,12 @@
 
         <!--  按钮  -->
         <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Height" Value="30" />
-            <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinWidth" Value="82" />
+            <Setter Property="Padding" Value="16,0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
             <Setter Property="Template">
@@ -117,7 +121,8 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="{DynamicResource RadiusControl}" SnapsToDevicePixels="True">
+                                CornerRadius="{DynamicResource RadiusControl}" SnapsToDevicePixels="True"
+                                TextElement.Foreground="{TemplateBinding Foreground}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}" />
                         </Border>
@@ -128,6 +133,22 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavActiveBrush}" />
                             </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                                    <Condition Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="accent" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                                    <Condition Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="accent" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}" />
+                            </MultiDataTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
                             </Trigger>
@@ -139,9 +160,11 @@
 
         <!--  强调按钮  -->
         <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource ModernButton}">
+            <Setter Property="Tag" Value="accent" />
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <!--  小标签按钮（常见播放器一键填入）  -->
@@ -188,7 +211,7 @@
 
         <!--  输入框  -->
         <Style x:Key="ModernText" TargetType="TextBox">
-            <Setter Property="Height" Value="30" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
@@ -242,7 +265,7 @@
         </Style>
 
         <Style x:Key="ModernCombo" TargetType="ComboBox">
-            <Setter Property="Height" Value="30" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
@@ -339,24 +362,29 @@
         <!--  侧边导航项  -->
         <Style x:Key="NavItem" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Margin" Value="0,2" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Bd" Background="Transparent" CornerRadius="{DynamicResource RadiusControl}"
-                                Padding="11,9" SnapsToDevicePixels="True">
+                                Padding="11,10" SnapsToDevicePixels="True">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="4" />
+                                    <ColumnDefinition Width="20" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Path x:Name="Ico" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                      Width="15" Height="15" Stretch="Uniform"
-                                      Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3"
+                                <Border x:Name="ActiveMark" Width="3" Height="20" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}" Opacity="0"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <Path x:Name="Ico" Grid.Column="1"
+                                      Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Width="16" Height="16" Stretch="Uniform"
+                                      Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.35"
                                       StrokeLineJoin="Round" StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round" Fill="Transparent"
-                                      HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                <TextBlock x:Name="NavText" Grid.Column="1" Margin="9,0,0,0"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock x:Name="NavText" Grid.Column="2" Margin="9,0,0,0"
                                            Text="{TemplateBinding Content}"
                                            Foreground="{DynamicResource SubTextBrush}"
                                            FontSize="13" VerticalAlignment="Center" />
@@ -368,7 +396,9 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavActiveBrush}" />
+                                <Setter TargetName="ActiveMark" Property="Opacity" Value="1" />
                                 <Setter TargetName="NavText" Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                                <Setter TargetName="NavText" Property="FontWeight" Value="SemiBold" />
                                 <Setter TargetName="Ico" Property="Stroke" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -380,19 +410,19 @@
         <Style x:Key="PageScroller" TargetType="ScrollViewer">
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="Padding" Value="26,20,26,8" />
+            <Setter Property="Padding" Value="32,28,32,16" />
         </Style>
 
         <Style x:Key="PageTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
+            <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="2,0,0,3" />
+            <Setter Property="Margin" Value="2,0,0,6" />
         </Style>
 
         <Style x:Key="PageDesc" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-            <Setter Property="Margin" Value="2,0,0,18" />
+            <Setter Property="Margin" Value="2,0,0,24" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
@@ -402,8 +432,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusShell}" />
-            <Setter Property="Padding" Value="16,13" />
-            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Margin" Value="0,0,0,14" />
         </Style>
 
         <!--  色调预览色块：做成任务栏条的横条比例，比正方形更接近实际观感  -->
@@ -421,12 +451,13 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="176" />
+            <ColumnDefinition Width="208" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!--  左侧导航  -->
-        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}">
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}"
+                BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="0,0,1,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -434,17 +465,22 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" Margin="18,20,16,22">
-                    <Border Width="24" Height="24" CornerRadius="{DynamicResource RadiusControlOuter}"
+                <StackPanel Orientation="Horizontal" Margin="22,25,18,28">
+                    <Border Width="32" Height="32" CornerRadius="{DynamicResource RadiusControlOuter}"
                             Background="{DynamicResource AccentBrush}">
-                        <TextBlock Text="D" FontSize="14" FontWeight="Bold" Foreground="White"
+                        <TextBlock Text="D" FontSize="17" FontWeight="Bold" Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="DeskBar" FontSize="15" FontWeight="SemiBold"
-                               VerticalAlignment="Center" Margin="9,0,0,0" />
+                    <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
+                        <TextBlock Text="DeskBar" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="设置中心" FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1" Margin="9,0">
+                <StackPanel Grid.Row="1" Margin="10,0">
+                    <TextBlock Text="偏好设置" FontSize="10" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SubTextBrush}" Margin="13,0,0,9" />
                     <RadioButton x:Name="NavGeneral" Style="{StaticResource NavItem}"
                                  Content="通用" GroupName="Nav" IsChecked="True"
                                  Tag="M8,1 V3 M8,13 V15 M1,8 H3 M13,8 H15 M3.1,3.1 L4.5,4.5 M11.5,11.5 L12.9,12.9 M12.9,3.1 L11.5,4.5 M4.5,11.5 L3.1,12.9 M8,5.6 A2.4,2.4 0 1 0 8,10.4 A2.4,2.4 0 1 0 8,5.6 Z"
@@ -471,9 +507,22 @@
                                  Checked="OnNavClick" />
                 </StackPanel>
 
-                <TextBlock Grid.Row="2" x:Name="TxtVersion" Text="v0.1.0"
-                           FontSize="11" Foreground="{DynamicResource SubTextBrush}"
-                           Margin="20,0,20,16" />
+                <Border Grid.Row="2" BorderBrush="{DynamicResource ControlBorderBrush}"
+                        BorderThickness="0,1,0,0" Padding="22,14,18,17">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="当前版本" FontSize="11"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" x:Name="TxtVersion" Text="v0.1.0"
+                                   FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ForegroundBrush}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
             </Grid>
         </Border>
 
@@ -1237,7 +1286,8 @@
             <!--  底部操作栏  -->
             <Border Grid.Row="1" BorderThickness="0,1,0,0"
                     BorderBrush="{DynamicResource ControlBorderBrush}"
-                    Padding="22,12">
+                    Background="{DynamicResource CardBackground}"
+                    Padding="26,14,32,14">
                 <Grid>
                     <TextBlock x:Name="TxtFooterHint" VerticalAlignment="Center"
                                FontSize="11" TextWrapping="NoWrap"

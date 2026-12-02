@@ -205,27 +205,58 @@ internal sealed class WirelessBatteryService : IDisposable
                 catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery HyperX scan failed: {ex.GetType().Name}: {ex.Message}"); }
                 try
                 {
-                    var foundByAula = await Task.Run(() => AulaReceiverBatteryReader.Read(_shutdown.Token), _shutdown.Token).ConfigureAwait(false);
-                    merged.AddRange(foundByAula);
+                    var compxScan = await Task.Run(() =>
+                    {
+                        var devices = CompxReceiverBatteryReader.Read(_shutdown.Token, out bool complete);
+                        return (Devices: devices, Complete: complete);
+                    }, _shutdown.Token).ConfigureAwait(false);
+                    merged.AddRange(compxScan.Devices);
+                    scanComplete &= compxScan.Complete;
                     anyScanSucceeded = true;
 
-                    Log.Debug($"wireless battery AULA scan: {foundByAula.Count} devices");
+                    Log.Debug($"wireless battery CompX scan: {compxScan.Devices.Count} devices; complete={compxScan.Complete}");
                 }
                 catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
-                catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery AULA scan failed: {ex.GetType().Name}: {ex.Message}"); }
+                catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery CompX scan failed: {ex.GetType().Name}: {ex.Message}"); }
+                IReadOnlyList<HidBatteryChannel> hidChannels = Array.Empty<HidBatteryChannel>();
                 try
                 {
                     var bluetoothContainers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var device in bluetoothDevices)
                         if (device.Id.Length != 0) bluetoothContainers.Add(device.Id);
-                    var foundByGenericHid = await Task.Run(() => GenericHidBatteryReader.Read(_shutdown.Token, bluetoothContainers), _shutdown.Token).ConfigureAwait(false);
-                    merged.AddRange(foundByGenericHid);
+                    var genericHidResult = await Task.Run(() =>
+                    {
+                        var devices = GenericHidBatteryReader.Read(_shutdown.Token, bluetoothContainers, out var channels);
+                        return (Devices: devices, Channels: channels);
+                    }, _shutdown.Token).ConfigureAwait(false);
+                    merged.AddRange(genericHidResult.Devices);
+                    hidChannels = genericHidResult.Channels;
                     anyScanSucceeded = true;
 
-                    Log.Debug($"wireless battery generic HID scan: {foundByGenericHid.Count} devices");
+                    Log.Debug($"wireless battery generic HID scan: {genericHidResult.Devices.Count} devices");
                 }
                 catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
                 catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery generic HID scan failed: {ex.GetType().Name}: {ex.Message}"); }
+                try
+                {
+                    var foundByLogitech = await Task.Run(
+                        () => LogitechHidppBatteryReader.ReadAsync(hidChannels, _shutdown.Token), _shutdown.Token).ConfigureAwait(false);
+                    merged.AddRange(foundByLogitech);
+                    anyScanSucceeded = true;
+                    Log.Debug($"wireless battery Logitech HID++ scan: {foundByLogitech.Count} devices");
+                }
+                catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
+                catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery Logitech HID++ scan failed: {ex.GetType().Name}: {ex.Message}"); }
+                try
+                {
+                    var foundByKnownHid = await Task.Run(
+                        () => KnownHidBatteryReader.ReadAsync(hidChannels, _shutdown.Token), _shutdown.Token).ConfigureAwait(false);
+                    merged.AddRange(foundByKnownHid);
+                    anyScanSucceeded = true;
+                    Log.Debug($"wireless battery additional known HID scan: {foundByKnownHid.Count} devices");
+                }
+                catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { return; }
+                catch (Exception ex) { scanComplete = false; Log.Debug($"wireless battery additional known HID scan failed: {ex.GetType().Name}: {ex.Message}"); }
                 found = merged.AsReadOnly();
                 if (!anyScanSucceeded) { PublishFailure(); return; }
                 Log.Debug($"wireless battery scan complete: {found.Count} devices");
