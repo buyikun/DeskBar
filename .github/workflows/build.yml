@@ -28,11 +28,12 @@ jobs:
             Where-Object { $_.Name -ne '.git' } |
             ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $repo -Recurse -Force }
 
-          $sdkRoot = Split-Path (Get-Command dotnet).Source
+          $sdkRoot = $env:DOTNET_ROOT
           New-Item -ItemType Directory -Path "$repo\.dotnet" -Force | Out-Null
           Copy-Item -Path "$sdkRoot\*" -Destination "$repo\.dotnet" -Recurse -Force
 
           Set-Location $repo
+          & "$repo\.dotnet\dotnet.exe" --list-sdks
           Remove-Item .\build_diag.log -Force -ErrorAction SilentlyContinue
           .\build.ps1
           if (-not (Test-Path .\build_diag.log)) { throw 'build_diag.log was not produced.' }
